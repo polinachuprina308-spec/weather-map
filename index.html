@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Климатическая карта Сибири | Омск · Новосибирск · Томск</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: #e9f0f5;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .app-header {
+            background: rgba(18, 28, 40, 0.85);
+            backdrop-filter: blur(12px);
+            color: white;
+            padding: 12px 24px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            z-index: 10;
+            flex-shrink: 0;
+        }
+
+        .app-header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .app-header h1:before {
+            content: "🌦️";
+            font-size: 1.6rem;
+        }
+
+        .app-header p {
+            font-size: 0.8rem;
+            opacity: 0.8;
+            margin-top: 4px;
+        }
+
+        .dashboard {
+            display: flex;
+            flex: 1;
+            gap: 0;
+            overflow: hidden;
+        }
+
+        .map-wrapper {
+            flex: 3;
+            position: relative;
+            background: #c8e0f0;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+            z-index: 1;
+        }
+
+        /* Скрываем логотипы и атрибуцию карты */
+        .leaflet-control-attribution {
+            display: none !important;
+        }
+        .leaflet-bottom.leaflet-left {
+            display: none !important;
+        }
+        .leaflet-bottom.leaflet-right {
+            display: none !important;
+        }
+        .leaflet-control {
+            display: none !important;
+        }
+
+        .info-panel {
+            flex: 2;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(4px);
+            box-shadow: -5px 0 25px rgba(0, 0, 0, 0.08);
+            overflow-y: auto;
+            padding: 20px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            border-left: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .current-weather {
+            background: linear-gradient(135deg, #1e2a3a 0%, #0f1724 100%);
+            border-radius: 28px;
+            padding: 20px;
+            color: white;
+            box-shadow: 0 12px 25px -10px rgba(0,0,0,0.2);
+        }
+
+        .city-name-lg {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+
+        .temp-badge {
+            font-size: 2.8rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+        }
+
+        .weather-details {
+            display: flex;
+            justify-content: space-between;
+            margin: 16px 0 8px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .detail-card {
+            background: rgba(255,255,255,0.12);
+            border-radius: 20px;
+            padding: 10px 12px;
+            flex: 1;
+            text-align: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .detail-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.7;
+        }
+
+        .detail-value {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-top: 6px;
+        }
+
+        .risk-tag {
+            margin-top: 14px;
+            padding: 10px 14px;
+            border-radius: 60px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 0.85rem;
+            background: rgba(0,0,0,0.3);
+        }
+
+        .risk-low { background: #2b7e3a; color: white; }
+        .risk-medium { background: #e6a017; color: #2c1a00; }
+        .risk-high { background: #d9512c; color: white; }
+        .risk-extreme { background: #a1220a; color: white; }
+
+        .forecast-section {
+            background: #f8fafc;
+            border-radius: 24px;
+            padding: 14px 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+        }
+
+        .section-title {
+            font-weight: 700;
+            font-size: 1rem;
+            color: #0f1724;
+            margin-bottom: 12px;
+            border-left: 4px solid #2c6e9e;
+            padding-left: 12px;
+        }
+
+        .forecast-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .forecast-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: white;
+            padding: 12px 14px;
+            border-radius: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .forecast-day {
+            font-weight: 700;
+            width: 90px;
+        }
+
+        .forecast-temp {
+            font-weight: 700;
+            width: 70px;
+        }
+
+        .forecast-desc {
+            flex: 1;
+            font-size: 0.8rem;
+            color: #2c3e44;
+        }
+
+        .forecast-precip {
+            font-size: 0.75rem;
+            background: #eef2ff;
+            padding: 4px 8px;
+            border-radius: 40px;
+        }
+
+        .telegram-button {
+            display: block;
+            background: linear-gradient(135deg, #0088cc 0%, #2aabee 100%);
+            color: white;
+            text-decoration: none;
+            padding: 16px 20px;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 1rem;
+            text-align: center;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .telegram-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0,136,204,0.3);
+        }
+
+        .telegram-button:before {
+            content: "🤖 ";
+            font-size: 1.2rem;
+        }
+
+        .info-note {
+            font-size: 0.7rem;
+            text-align: center;
+            color: #6c7a8e;
+            margin-top: 8px;
+        }
+
+        .loading-placeholder {
+            text-align: center;
+            padding: 40px;
+            color: #4a627a;
+        }
+
+        @media (max-width: 800px) {
+            .dashboard {
+                flex-direction: column;
+            }
+            .map-wrapper { flex: 2; min-height: 40vh; }
+            .info-panel { flex: 1; max-height: 55vh; }
+            .app-header h1 { font-size: 1.2rem; }
+        }
+
+        .custom-marker {
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        }
+    </style>
+</head>
+<body>
+<div class="app-header">
+    <h1>
+        Климатический атлас · Западная Сибирь
+    </h1>
+    <p>Омск · Новосибирск · Томск | Нажмите на город → получите персонализированные ИИ-рекомендации в Telegram</p>
+</div>
+<div class="dashboard">
+    <div class="map-wrapper">
+        <div id="map"></div>
+    </div>
+    <div class="info-panel" id="infoPanel">
+        <div class="loading-placeholder">
+            🌍 Нажмите на любой город на карте<br>→ отобразятся погода и ссылка на Telegram-бота
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // ============================================================
+    // НАСТРОЙКИ: ИМЯ ТЕЛЕГРАМ БОТА
+    // ⚠️ ВАЖНО: ЗАМЕНИТЕ НА ИМЯ ВАШЕГО БОТА!
+    // ============================================================
+    const BOT_USERNAME = "WeatherRecommendBot_bot";  // ← ЗДЕСЬ ИМЯ ВАШЕГО БОТА (без @)
+    
+    // Города
+    const CITIES = [
+        { name: "Омск", lat: 54.9884, lon: 73.3242, id: "omsk" },
+        { name: "Новосибирск", lat: 55.0084, lon: 82.9357, id: "novosib" },
+        { name: "Томск", lat: 56.4951, lon: 84.9728, id: "tomsk" }
+    ];
+
+    let activeCityId = null;
+    let autoRefreshInterval = null;
+    let currentWeatherData = null;
+
+    // ============================================================
+    // ПОЛУЧЕНИЕ ДАННЫХ О ПОГОДЕ (Open-Meteo API)
+    // ============================================================
+    async function fetchWeatherForCity(city) {
+        const { name, lat, lon } = city;
+        const urlCurrent = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,precipitation,rain,showers,weather_code,wind_speed_10m&timezone=auto&forecast_days=3&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code`;
+        
+        try {
+            const response = await fetch(urlCurrent);
+            if (!response.ok) throw new Error(`Ошибка API: ${response.status}`);
+            const data = await response.json();
+            
+            const current = data.current;
+            const temp = current.temperature_2m;
+            const humidity = current.relative_humidity_2m;
+            const windSpeed = current.wind_speed_10m || 0;
+            let precipitation = current.precipitation ?? 0;
+            if (current.rain) precipitation += current.rain;
+            if (current.showers) precipitation += current.showers;
+            const precipValue = parseFloat(precipitation).toFixed(1);
+            
+            const daily = data.daily;
+            const forecastDays = [];
+            if (daily && daily.time) {
+                for (let i = 0; i < Math.min(3, daily.time.length); i++) {
+                    const date = new Date(daily.time[i]);
+                    const dayName = date.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric' });
+                    const tempMax = Math.round(daily.temperature_2m_max[i]);
+                    const tempMin = Math.round(daily.temperature_2m_min[i]);
+                    const precipSum = daily.precipitation_sum[i] ? daily.precipitation_sum[i].toFixed(1) : "0.0";
+                    const weatherCode = daily.weather_code ? daily.weather_code[i] : (current.weather_code || 0);
+                    const desc = getWeatherDescription(weatherCode);
+                    forecastDays.push({ day: dayName, tempMax, tempMin, precip: precipSum, description: desc });
+                }
+            }
+            
+            const riskCategory = getRiskCategory(temp);
+            
+            // Сохраняем данные для Telegram-ссылки
+            const weatherDataForBot = {
+                temp: Math.round(temp),
+                humidity: Math.round(humidity),
+                precipitation: precipValue,
+                windSpeed: windSpeed,
+                riskLevel: riskCategory.text
+            };
+            
+            return {
+                success: true,
+                cityName: name,
+                temp: Math.round(temp),
+                humidity: Math.round(humidity),
+                precipitation: precipValue,
+                windSpeed: windSpeed,
+                riskLevel: riskCategory.text,
+                riskClass: riskCategory.class,
+                forecast: forecastDays,
+                weatherDataForBot: weatherDataForBot
+            };
+        } catch (err) {
+            console.error(`Ошибка загрузки для ${name}:`, err);
+            return { success: false, cityName: name, error: "Не удалось загрузить метеоданные." };
+        }
+    }
+    
+    function getWeatherDescription(code) {
+        if (code === undefined) return "🌥️ Облачно";
+        const codes = {
+            0: "☀️ Ясно", 1: "🌤️ Малооблачно", 2: "⛅ Переменная облачность", 3: "☁️ Пасмурно",
+            45: "🌫️ Туман", 51: "💧 Морось", 61: "🌧️ Дождь", 63: "🌧️ Дождь", 65: "🌧️ Сильный дождь",
+            71: "❄️ Снег", 73: "❄️ Снег", 75: "❄️ Сильный снег", 80: "🌦️ Ливень", 95: "⛈️ Гроза"
+        };
+        return codes[code] || "🌡️ Облачно";
+    }
+    
+    function getRiskCategory(tempC) {
+        if (tempC <= -30) return { text: "ЭКСТРЕМАЛЬНЫЙ РИСК", class: "risk-extreme" };
+        if (tempC <= -20) return { text: "ВЫСОКИЙ РИСК", class: "risk-high" };
+        if (tempC <= -10) return { text: "СРЕДНИЙ РИСК", class: "risk-medium" };
+        if (tempC <= 0) return { text: "СРЕДНИЙ РИСК", class: "risk-medium" };
+        if (tempC <= 15) return { text: "НИЗКИЙ РИСК", class: "risk-low" };
+        if (tempC <= 28) return { text: "СРЕДНИЙ РИСК", class: "risk-medium" };
+        if (tempC <= 35) return { text: "ВЫСОКИЙ РИСК", class: "risk-high" };
+        return { text: "ЭКСТРЕМАЛЬНЫЙ РИСК", class: "risk-extreme" };
+    }
+    
+    // Формирование ссылки на Telegram-бота с параметрами города
+    function getTelegramLink(cityName, weatherData) {
+        // Кодируем данные для передачи в бот
+        const messageText = `🏙️ Город: ${cityName}
+🌡️ Температура: ${weatherData.temp}°C
+💧 Влажность: ${weatherData.humidity}%
+🌧️ Осадки: ${weatherData.precipitation} мм
+💨 Ветер: ${weatherData.windSpeed} м/с
+⚠️ Категория риска: ${weatherData.riskLevel}
+
+🤖 Бот проанализирует погоду и даст персонализированные рекомендации для уязвимых групп.`;
+        
+        // Кодируем текст для URL
+        const encodedText = encodeURIComponent(messageText);
+        
+        // Формируем ссылку вида https://t.me/бот?start= или используем sendMessage
+        // Используем формат /start с параметром города для глубокой ссылки
+        // Альтернатива: t.me/бот?text=... (работает, если бот написан с поддержкой)
+        
+        // Для глубокой ссылки с городом (бот должен обработать start параметр)
+        const deepLink = `https://t.me/${BOT_USERNAME}?start=${cityName.toLowerCase()}_${weatherData.temp}_${weatherData.humidity}_${weatherData.precipitation}_${weatherData.windSpeed}`;
+        
+        // Также можно использовать обычную ссылку с предзаполненным текстом (если бот поддерживает)
+        const simpleLink = `https://t.me/${BOT_USERNAME}?text=${encodedText}`;
+        
+        // Возвращаем оба варианта, но основной используем deepLink для чистоты
+        return {
+            deepLink: deepLink,
+            textLink: simpleLink,
+            messageText: messageText
+        };
+    }
+    
+    function renderInfoPanel(weatherData) {
+        const panel = document.getElementById('infoPanel');
+        if (!weatherData.success) {
+            panel.innerHTML = `<div class="loading-placeholder">⚠️ Ошибка: ${weatherData.error}<br><span style="font-size:0.8rem;">Попробуйте позже</span></div>`;
+            return;
+        }
+        
+        const telegramLinks = getTelegramLink(weatherData.cityName, weatherData.weatherDataForBot);
+        
+        let forecastHtml = `<div class="forecast-section"><div class="section-title">📅 Прогноз на 3 дня</div><div class="forecast-list">`;
+        weatherData.forecast.forEach(day => {
+            forecastHtml += `<div class="forecast-item"><span class="forecast-day">${day.day}</span><span class="forecast-temp">${day.tempMin}°…${day.tempMax}°</span><span class="forecast-desc">${day.description}</span><span class="forecast-precip">💧 ${day.precip} мм</span></div>`;
+        });
+        forecastHtml += `</div></div>`;
+        
+        const html = `
+            <div class="current-weather">
+                <div class="city-name-lg">${weatherData.cityName}</div>
+                <div class="temp-badge">${weatherData.temp}°C</div>
+                <div class="weather-details">
+                    <div class="detail-card"><div class="detail-label">💧 ВЛАЖНОСТЬ</div><div class="detail-value">${weatherData.humidity}%</div></div>
+                    <div class="detail-card"><div class="detail-label">🌧️ ОСАДКИ</div><div class="detail-value">${weatherData.precipitation} мм</div></div>
+                    <div class="detail-card"><div class="detail-label">💨 ВЕТЕР</div><div class="detail-value">${weatherData.windSpeed} м/с</div></div>
+                </div>
+                <div class="risk-tag ${weatherData.riskClass}">⚠️ ${weatherData.riskLevel}</div>
+            </div>
+            ${forecastHtml}
+            <a href="${telegramLinks.deepLink}" target="_blank" class="telegram-button">
+                📱 Получить ИИ-рекомендации в Telegram
+            </a>
+            <div class="info-note">
+                🤖 Бот проанализирует погоду и даст персонализированные советы<br>
+                для пожилых людей, детей и людей с хроническими заболеваниями
+            </div>
+        `;
+        panel.innerHTML = html;
+    }
+    
+    function showLoadingInPanel(cityName) {
+        const panel = document.getElementById('infoPanel');
+        panel.innerHTML = `<div class="loading-placeholder">⏳ Загрузка погоды для ${cityName}...<br><span style="font-size:12px;">получение актуальных данных</span></div>`;
+    }
+    
+    async function onCityClick(city) {
+        activeCityId = city.id;
+        showLoadingInPanel(city.name);
+        
+        const weatherInfo = await fetchWeatherForCity(city);
+        currentWeatherData = weatherInfo;
+        renderInfoPanel(weatherInfo);
+        
+        if (autoRefreshInterval) clearInterval(autoRefreshInterval);
+        
+        autoRefreshInterval = setInterval(async () => {
+            if (activeCityId === city.id) {
+                console.log(`🔄 Автообновление погоды для ${city.name}`);
+                const freshData = await fetchWeatherForCity(city);
+                currentWeatherData = freshData;
+                renderInfoPanel(freshData);
+            }
+        }, 600000);
+    }
+    
+    function initMap() {
+        const map = L.map('map').setView([55.3, 80.0], 6.5);
+        
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '',
+            subdomains: 'abcd',
+            maxZoom: 18,
+            minZoom: 4
+        }).addTo(map);
+        
+        const cityIcon = L.divIcon({
+            className: 'custom-marker',
+            html: `<div style="background-color: #1e3a5f; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.3); border: 2px solid white;"><span style="color:white; font-size:14px;">📍</span></div>`,
+            iconSize: [28, 28],
+            popupAnchor: [0, -12]
+        });
+        
+        CITIES.forEach(city => {
+            const marker = L.marker([city.lat, city.lon], { icon: cityIcon }).addTo(map);
+            marker.bindPopup(`<div style="font-family: 'Inter'; text-align:center; font-weight:600;">🌆 ${city.name}<br><span style="font-size:0.8rem;">Нажмите для погоды и ИИ-советов в Telegram</span></div>`);
+            marker.on('click', async () => {
+                await onCityClick(city);
+                marker.openPopup();
+            });
+        });
+        
+        setTimeout(async () => {
+            const defaultCity = CITIES[0];
+            await onCityClick(defaultCity);
+            map.setView([defaultCity.lat, defaultCity.lon], 7);
+        }, 300);
+    }
+    
+    document.addEventListener('DOMContentLoaded', () => {
+        initMap();
+    });
+</script>
+</body>
+</html>
